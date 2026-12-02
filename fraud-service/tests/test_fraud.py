@@ -54,3 +54,43 @@ def test_velocity_reason_reports_configured_window():
 
     _, _, reason = compute_risk_score(account_id, 100.0, tracker)
     assert "High velocity: 3 txs in 10s" in reason
+
+
+class FakeClock:
+    def __init__(self, start: float = 1000.0):
+        self.now = start
+
+    def __call__(self) -> float:
+        return self.now
+
+def test_velocity_window_expires_old_events():
+    clock = FakeClock()
+    tracker = VelocityTracker(window_seconds=10.0, max_allowed=3, clock=clock)
+    for _ in range(3):
+        tracker.record_and_check(7)
+
+    clock.now += 10.0  # events exactly one window old fall out
+    count, risk = tracker.record_and_check(7)
+    assert count == 1
+    assert risk == 0.05
+
+def test_velocity_window_keeps_events_inside_window():
+    clock = FakeClock()
+    tracker = VelocityTracker(window_seconds=10.0, max_allowed=3, clock=clock)
+    tracker.record_and_check(8)
+    clock.now += 9.5
+    count, _ = tracker.record_and_check(8)
+    assert count == 2
+
+def test_velocity_is_tracked_per_account():
+    clock = FakeClock()
+    tracker = VelocityTracker(window_seconds=10.0, max_allowed=3, clock=clock)
+    for _ in range(4):
+        tracker.record_and_check(1)
+    count, risk = tracker.record_and_check(2)
+    assert count == 1
+    assert risk == 0.05
+
+def test_velocity_tracker_defaults_to_monotonic_clock():
+    import time
+    assert VelocityTracker()._clock is time.monotonic

@@ -1,23 +1,32 @@
 import time
 import threading
 from collections import defaultdict, deque
-from typing import Deque, Dict, Tuple
+from typing import Callable, Deque, Dict, Tuple
 
 class VelocityTracker:
     """
     Thread-safe in-memory rolling window tracker for account transaction velocity.
+
+    Uses a monotonic clock by default so NTP or manual wall-clock adjustments
+    cannot silently expire or resurrect events in the window.
     """
-    def __init__(self, window_seconds: float = 60.0, max_allowed: int = 5):
+    def __init__(
+        self,
+        window_seconds: float = 60.0,
+        max_allowed: int = 5,
+        clock: Callable[[], float] = time.monotonic,
+    ):
         self.window_seconds = window_seconds
         self.max_allowed = max_allowed
         self._history: Dict[int, Deque[float]] = defaultdict(deque)
         self._lock = threading.Lock()
+        self._clock = clock
 
     def record_and_check(self, account_id: int) -> Tuple[int, float]:
         """
         Records an event and returns (recent_count, velocity_risk_component).
         """
-        now = time.time()
+        now = self._clock()
         with self._lock:
             timestamps = self._history[account_id]
             cutoff = now - self.window_seconds
