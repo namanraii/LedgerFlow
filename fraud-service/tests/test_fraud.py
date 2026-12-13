@@ -94,3 +94,29 @@ def test_velocity_is_tracked_per_account():
 def test_velocity_tracker_defaults_to_monotonic_clock():
     import time
     assert VelocityTracker()._clock is time.monotonic
+
+
+@pytest.mark.parametrize("window", [0, -5.0, float("nan"), float("inf")])
+def test_velocity_tracker_rejects_bad_window(window):
+    # A non-positive window empties itself on every call (or never expires with inf/nan),
+    # so velocity checks would silently stop working.
+    with pytest.raises(ValueError):
+        VelocityTracker(window_seconds=window, max_allowed=3)
+
+
+@pytest.mark.parametrize("max_allowed", [0, -1])
+def test_velocity_tracker_rejects_bad_max_allowed(max_allowed):
+    # max_allowed < 1 would flag every single transaction as high velocity.
+    with pytest.raises(ValueError):
+        VelocityTracker(window_seconds=10.0, max_allowed=max_allowed)
+
+
+@pytest.mark.parametrize("kwargs", [{"window_seconds": "60"}, {"window_seconds": True}, {"max_allowed": 2.5}, {"max_allowed": True}])
+def test_velocity_tracker_rejects_wrong_types(kwargs):
+    with pytest.raises(TypeError):
+        VelocityTracker(**kwargs)
+
+
+def test_velocity_tracker_accepts_int_window():
+    tracker = VelocityTracker(window_seconds=30, max_allowed=1)
+    assert tracker.record_and_check(1)[0] == 1

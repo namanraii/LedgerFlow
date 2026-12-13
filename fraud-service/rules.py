@@ -1,3 +1,4 @@
+import math
 import time
 import threading
 from collections import defaultdict, deque
@@ -16,6 +17,14 @@ class VelocityTracker:
         max_allowed: int = 5,
         clock: Callable[[], float] = time.monotonic,
     ):
+        if isinstance(window_seconds, bool) or not isinstance(window_seconds, (int, float)):
+            raise TypeError("window_seconds must be a number")
+        if not math.isfinite(window_seconds) or window_seconds <= 0:
+            raise ValueError(f"window_seconds must be a positive finite number, got {window_seconds!r}")
+        if isinstance(max_allowed, bool) or not isinstance(max_allowed, int):
+            raise TypeError("max_allowed must be an int")
+        if max_allowed < 1:
+            raise ValueError(f"max_allowed must be at least 1, got {max_allowed!r}")
         self.window_seconds = window_seconds
         self.max_allowed = max_allowed
         self._history: Dict[int, Deque[float]] = defaultdict(deque)
